@@ -23,6 +23,14 @@ def enqueue(kind: str, user_ids: list[int], event: Event) -> None:
     OutboxMessage.objects.bulk_create(
         [OutboxMessage(kind=kind, recipient_id=user_id, context=context) for user_id in user_ids]
     )
+    # Only once the change is really saved; a broker failure is logged, not raised.
+    transaction.on_commit(_kick_worker, robust=True)
+
+
+def _kick_worker() -> None:
+    from notifications.tasks import send_pending_emails  # tasks imports this module
+
+    send_pending_emails.delay()
 
 
 def _send_one() -> bool | None:

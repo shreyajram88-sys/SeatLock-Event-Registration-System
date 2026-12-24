@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import Mock
 
 import pytest
 from django.utils import timezone
@@ -12,6 +13,16 @@ def _user(email, role):
     return User.objects.create_user(
         email=email, name=email.split("@")[0], password="s3cure-pass-91", role=role
     )
+
+
+@pytest.fixture(autouse=True)
+def kick(monkeypatch):
+    """Stand in for queuing the Celery task, so no test needs Redis."""
+    from notifications.tasks import send_pending_emails
+
+    mock = Mock()
+    monkeypatch.setattr(send_pending_emails, "delay", mock)
+    return mock
 
 
 @pytest.fixture
