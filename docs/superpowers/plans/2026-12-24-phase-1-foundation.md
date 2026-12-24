@@ -19,7 +19,6 @@
 - No secrets in git. `.env` is ignored; `.env.example` is committed with placeholders.
 - The virtual environment lives outside the project, at `$HOME\.venvs\seatlock`, because the project folder syncs to OneDrive.
 - `AUTH_USER_MODEL = "accounts.User"` must exist before the first `manage.py migrate`.
-- Commit messages end with `Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`.
 
 ## Prerequisite (the developer does this once)
 
@@ -101,7 +100,7 @@ Expected: 1 passed.
 - [ ] **Step 8: Commit**
 
 ```powershell
-git add .gitignore .env.example requirements.txt requirements-dev.txt docker-compose.yml manage.py config pyproject.toml tests docs; git commit -m "chore: scaffold Django project on PostgreSQL" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+git add .gitignore .env.example requirements.txt requirements-dev.txt docker-compose.yml manage.py config pyproject.toml tests docs; git commit -m "chore: scaffold Django project on PostgreSQL"
 ```
 
 ---
@@ -181,7 +180,7 @@ Expected: `accounts.0001_initial... OK`.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add accounts config/settings.py tests/test_user_model.py; git commit -m "feat: add email-based user model with roles" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+git add accounts config/settings.py tests/test_user_model.py; git commit -m "feat: add email-based user model with roles"
 ```
 
 ---
@@ -292,7 +291,7 @@ Expected: all pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add accounts config tests/test_auth_api.py; git commit -m "feat: add JWT registration, login, refresh and profile endpoints" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+git add accounts config tests/test_auth_api.py; git commit -m "feat: add JWT registration, login, refresh and profile endpoints"
 ```
 
 ---
@@ -372,7 +371,7 @@ Expected: migrations apply; all pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add events registrations config/settings.py tests/test_constraints.py; git commit -m "feat: add event and registration models with database constraints" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+git add events registrations config/settings.py tests/test_constraints.py; git commit -m "feat: add event and registration models with database constraints"
 ```
 
 ---
@@ -401,7 +400,7 @@ Expected: no lint errors, "No changes detected", all tests pass.
 - [ ] **Step 4: Commit**
 
 ```powershell
-git add .github README.md; git commit -m "ci: run lint, migration check and tests" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+git add .github README.md; git commit -m "ci: run lint, migration check and tests"
 ```
 
 - [ ] **Step 5: Push and confirm CI (needs the developer's go-ahead)**
