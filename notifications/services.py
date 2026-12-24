@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from events.models import Event
@@ -36,11 +37,19 @@ def _kick_worker() -> None:
 def _send_one() -> bool | None:
     """Send the next due message. True: sent. False: failed. None: nothing due."""
     with transaction.atomic():
+        # A retried "you're in" must not arrive after "event cancelled".
+        older_unsent = OutboxMessage.objects.filter(
+            recipient=OuterRef("recipient"),
+            id__lt=OuterRef("id"),
+            sent_at__isnull=True,
+            attempts__lt=MAX_ATTEMPTS,
+        )
         message = (
             # skip_locked lets several workers share the queue without doubling up.
             OutboxMessage.objects.select_for_update(skip_locked=True, of=("self",))
             .select_related("recipient")
             .filter(
+                ~Exists(older_unsent),
                 sent_at__isnull=True,
                 attempts__lt=MAX_ATTEMPTS,
                 next_attempt_at__lte=timezone.now(),

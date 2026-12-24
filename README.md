@@ -100,6 +100,10 @@ Each change saves its email to an outbox table in the same transaction, so a cra
 
 A failed email is retried after 2, 4, 8 and 16 minutes and abandoned after 5 attempts, with its error kept in the table. Delivery is **at-least-once**: if the worker stops between sending and recording, an email can be sent twice.
 
+One person's emails go out in order: while an earlier one is waiting for a retry, later ones wait behind it.
+
+To send real mail, set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` in `.env`, with `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `EMAIL_USE_TLS`. This has not been tried against a real mail provider.
+
 Run a single worker with `-B`, or the 30-second sweep is scheduled more than once.
 
 ## What the database enforces already
