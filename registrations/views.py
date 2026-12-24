@@ -1,5 +1,6 @@
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, status
 from rest_framework.response import Response
 
@@ -15,6 +16,18 @@ class RegisterView(generics.GenericAPIView):
     serializer_class = RegistrationSerializer
     queryset = Event.objects.all()
 
+    @extend_schema(
+        request=None,
+        responses={201: RegistrationSerializer},
+        parameters=[
+            OpenApiParameter(
+                "Idempotency-Key",
+                str,
+                OpenApiParameter.HEADER,
+                description="Send the same value when retrying to avoid acting twice.",
+            )
+        ],
+    )
     def post(self, request, pk):
         event = get_object_or_404(self.get_queryset(), pk=pk)
 
@@ -52,6 +65,7 @@ class MyRegistrationsView(generics.ListAPIView):
 class CancelRegistrationView(generics.GenericAPIView):
     serializer_class = RegistrationSerializer
 
+    @extend_schema(request=None, responses=RegistrationSerializer)
     def post(self, request, pk):
         try:
             registration = cancel_registration(user_id=request.user.id, registration_id=pk)

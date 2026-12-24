@@ -94,7 +94,7 @@ def test_cancel_racing_register(make_event):
     event = make_event(capacity=3)
     everyone = users(23)
     held = [post(u, f"/api/events/{event.pk}/register")().json()["id"] for u in everyone[:3]]
-    calls = [post(u, f"/api/registrations/{pk}/cancel") for u, pk in zip(everyone, held)]
+    calls = [post(u, f"/api/registrations/{pk}/cancel") for u, pk in zip(everyone[:3], held, strict=True)]
     calls += [post(u, f"/api/events/{event.pk}/register") for u in everyone[3:]]
     assert all(r.status_code < 500 for r in race(calls))
     assert_consistent(event)

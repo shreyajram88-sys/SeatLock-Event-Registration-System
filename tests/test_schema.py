@@ -6,7 +6,12 @@ def test_schema_lists_the_api(client, db):
         "/api/events",
         "/api/events/{id}",
         "/api/events/{id}/cancel",
+        "/api/events/{id}/register",
+        "/api/registrations/me",
+        "/api/registrations/{id}/cancel",
     } <= set(response.json()["paths"])
+    register = response.json()["paths"]["/api/events/{id}/register"]["post"]
+    assert ("Idempotency-Key", "header") in {(p["name"], p["in"]) for p in register["parameters"]}
 
 
 def test_docs_page_is_public(client, db):

@@ -2,7 +2,7 @@
 
 An event registration backend built with Django REST Framework and PostgreSQL. Its goal is to never oversell a seat, even when many people register at once.
 
-**Status:** phases 1 and 2 of the roadmap below. You can create accounts, browse and search events, and manage your own events as an organizer. Registering for an event is not built yet.
+**Status:** phases 1 to 3 of the roadmap below. You can create accounts, browse and search events, register and cancel, and manage your own events as an organizer. The waitlist and emails are not built yet.
 
 ## Setup (Windows PowerShell)
 
@@ -36,6 +36,13 @@ python manage.py runserver
 | `POST /api/events` | event fields (organizers) | the new event |
 | `PATCH /api/events/{id}` | any event fields (owner) | the updated event |
 | `POST /api/events/{id}/cancel` | none (owner) | the cancelled event |
+| `POST /api/events/{id}/register` | none (logged in) | your new registration |
+| `GET /api/registrations/me` | none | your registrations, newest first |
+| `POST /api/registrations/{id}/cancel` | none (owner) | the cancelled registration |
+
+Registering returns 409 with a `code` of `event_full`, `already_registered` or `event_closed`. To retry safely, send an `Idempotency-Key` header (any unique string up to 255 characters): a repeat with the same key returns the first successful response instead of acting again.
+
+Cancelling an event also cancels everyone's registration for it. Registrations can't be cancelled after the event starts.
 
 Event fields are `title`, `description` (optional), `date_time`, `location` and `capacity`. `date_time` must include a UTC offset, such as `2030-05-01T18:00:00+05:30`.
 
@@ -55,6 +62,21 @@ ruff check .
 ```
 
 Tests run against PostgreSQL, because SQLite ignores row locks.
+
+## How overselling is prevented
+
+1. **Row lock.** Registering, cancelling and editing capacity all run in a transaction that first locks the event row with `SELECT ... FOR UPDATE`. Requests for the same event take turns; other events are unaffected.
+2. **One lock order.** Idempotency key, then event, then registrations, so these operations don't deadlock each other.
+3. **Database backstops.** A check constraint keeps the confirmed count within capacity, and a partial unique index allows one active registration per user and event.
+
+The stress tests in `tests/test_concurrency.py` send simultaneous requests, each on its own database connection:
+
+| 50 users, 5 seats | Successful registrations |
+|---|---|
+| With the row lock | 5 (the other 45 get 409) |
+| With the lock removed | 50 |
+
+With the lock removed, 5 of the 6 stress tests failed. The one that still passed covers retries with the same key, which the unique index protects.
 
 ## What the database enforces already
 
