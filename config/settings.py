@@ -16,6 +16,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from config.cache import caches_for
 from config.logging import LOGGING  # noqa: F401  (Django reads it from here)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -94,8 +95,24 @@ DATABASES = {
 
 AUTH_USER_MODEL = "accounts.User"
 
+CACHES = caches_for(os.environ.get("CACHE_URL"))
+RATE_LIMITS_ENABLED = os.environ.get("RATE_LIMITS_ENABLED", "1") == "1"
+
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "config.errors.exception_handler",
+    "DEFAULT_THROTTLE_CLASSES": [
+        "config.throttles.AnonThrottle",
+        "config.throttles.UserThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.environ.get("RATE_ANON", "120/min"),
+        "user": os.environ.get("RATE_USER", "300/min"),
+        "login": os.environ.get("RATE_LOGIN", "10/min"),
+        "signup": os.environ.get("RATE_SIGNUP", "5/min"),
+        "refresh": os.environ.get("RATE_REFRESH", "30/min"),
+    },
+    # How many proxies sit in front. Wrong values let callers forge their address.
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],

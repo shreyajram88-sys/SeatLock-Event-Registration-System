@@ -25,6 +25,15 @@ def kick(monkeypatch):
     return mock
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits(settings):
+    """In-memory limits, emptied per test, whatever .env says."""
+    from django.core.cache import cache
+
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    cache.clear()
+
+
 @pytest.fixture
 def client():
     return APIClient()

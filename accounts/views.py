@@ -4,11 +4,13 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from accounts.serializers import RegisterSerializer, UserSerializer
+from config.throttles import SignUpThrottle
 
 
 class RegisterView(generics.GenericAPIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SignUpThrottle]
     serializer_class = RegisterSerializer
 
     @extend_schema(responses={201: UserSerializer})
