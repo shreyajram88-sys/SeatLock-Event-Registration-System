@@ -2,7 +2,7 @@
 
 An event registration backend built with Django REST Framework and PostgreSQL. Its goal is to never oversell a seat, even when many people register at once.
 
-**Status:** phase 1 (foundation) of the roadmap below. You can create accounts and log in. Event and registration endpoints are not built yet.
+**Status:** phases 1 and 2 of the roadmap below. You can create accounts, browse and search events, and manage your own events as an organizer. Registering for an event is not built yet.
 
 ## Setup (Windows PowerShell)
 
@@ -31,6 +31,15 @@ python manage.py runserver
 | `POST /api/auth/login` | `email`, `password` | `access` and `refresh` tokens |
 | `POST /api/auth/refresh` | `refresh` | a new `access` token |
 | `GET /api/auth/me` | none; send `Authorization: Bearer <access>` | the current user |
+| `GET /api/events` | `search`, `page`, `page_size` as query parameters | upcoming events |
+| `GET /api/events/{id}` | none | one event with its remaining seats |
+| `POST /api/events` | event fields (organizers) | the new event |
+| `PATCH /api/events/{id}` | any event fields (owner) | the updated event |
+| `POST /api/events/{id}/cancel` | none (owner) | the cancelled event |
+
+Event fields are `title`, `description` (optional), `date_time`, `location` and `capacity`. `date_time` must include a UTC offset, such as `2030-05-01T18:00:00+05:30`.
+
+With the server running, try the API at http://localhost:8000/api/docs.
 
 Everyone who signs up is an attendee. To make someone an organizer:
 

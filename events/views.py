@@ -1,4 +1,5 @@
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -27,6 +28,7 @@ class EventListView(generics.ListAPIView):
     def get_permissions(self):
         return [IsOrganizer()] if self.request.method == "POST" else [AllowAny()]
 
+    @extend_schema(request=EventWriteSerializer, responses={201: EventSerializer})
     def post(self, request):
         serializer = EventWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -43,6 +45,7 @@ class EventDetailView(generics.RetrieveAPIView):
             return [IsOrganizer(), IsEventOwner()]
         return [AllowAny()]
 
+    @extend_schema(request=EventWriteSerializer, responses=EventSerializer)
     def patch(self, request, pk):
         event = self.get_object()
         serializer = EventWriteSerializer(data=request.data, partial=True)
@@ -56,6 +59,7 @@ class EventCancelView(generics.GenericAPIView):
     serializer_class = EventSerializer
     queryset = Event.objects.all()
 
+    @extend_schema(request=None, responses=EventSerializer)
     def post(self, request, pk):
         event = cancel_event(event_id=self.get_object().pk)
         return Response(EventSerializer(event).data)
