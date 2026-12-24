@@ -2,7 +2,11 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
 
 from accounts.models import User, normalise_email
 
@@ -20,6 +24,9 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = normalise_email(value)
+        # Lowercasing can lengthen some letters past the column size.
+        if len(value) > 254:
+            raise serializers.ValidationError("Ensure this field has no more than 254 characters.")
         if email_taken(value):
             raise serializers.ValidationError(EMAIL_TAKEN)
         return value
@@ -46,6 +53,15 @@ class LoginSerializer(TokenObtainPairSerializer):
         super().__init__(*args, **kwargs)
         # Registration keeps edge spaces in passwords, so login must too.
         self.fields["password"].trim_whitespace = False
+
+
+class RefreshSerializer(TokenRefreshSerializer):
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except User.DoesNotExist:
+            # A token can outlive its account.
+            raise AuthenticationFailed("No active account for this token.") from None
 
 
 class UserSerializer(serializers.ModelSerializer):

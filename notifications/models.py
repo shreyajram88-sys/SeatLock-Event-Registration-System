@@ -13,6 +13,7 @@ class OutboxMessage(models.Model):
         WAITLIST_PROMOTED = "waitlist_promoted"
         REGISTRATION_CANCELLED = "registration_cancelled"
         EVENT_CANCELLED = "event_cancelled"
+        EVENT_UPDATED = "event_updated"
 
     kind = models.CharField(max_length=40, choices=Kind.choices)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

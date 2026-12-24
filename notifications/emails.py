@@ -14,6 +14,10 @@ TEMPLATES = {
     ),
     Kind.REGISTRATION_CANCELLED: ("Registration cancelled: {title}", "You cancelled your place."),
     Kind.EVENT_CANCELLED: ("Event cancelled: {title}", "The organizer cancelled this event."),
+    Kind.EVENT_UPDATED: (
+        "Event changed: {title}",
+        "The organizer changed the time or place. The new details are below.",
+    ),
 }
 
 

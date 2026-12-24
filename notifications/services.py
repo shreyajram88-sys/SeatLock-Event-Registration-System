@@ -1,5 +1,6 @@
 """The transactional outbox. Delivery is at-least-once, never exactly-once."""
 
+import logging
 from datetime import timedelta
 
 from django.core.mail import send_mail
@@ -12,6 +13,8 @@ from notifications.emails import render
 from notifications.models import OutboxMessage
 
 MAX_ATTEMPTS = 5
+
+logger = logging.getLogger(__name__)
 
 
 def enqueue(kind: str, user_ids: list[int], event: Event) -> None:
@@ -64,7 +67,17 @@ def _send_one() -> bool | None:
             send_mail(subject, body, None, [message.recipient.email])
         except Exception as error:  # Any failure must be recorded, not stop the queue.
             message.attempts += 1
-            message.last_error = str(error)[:1000]
+            # PostgreSQL text can't hold NUL; saving one would block the queue.
+            message.last_error = str(error).replace("\x00", "")[:1000]
+            # The error text can contain an address, so only its type is logged.
+            log = logger.error if message.attempts >= MAX_ATTEMPTS else logger.warning
+            log(
+                "email %s (%s) failed, attempt %s: %s",
+                message.id,
+                message.kind,
+                message.attempts,
+                type(error).__name__,
+            )
             message.next_attempt_at = timezone.now() + timedelta(minutes=2**message.attempts)
             message.save(update_fields=["attempts", "last_error", "next_attempt_at"])
             return False

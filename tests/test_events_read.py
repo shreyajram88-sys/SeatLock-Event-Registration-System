@@ -81,4 +81,4 @@ def test_anonymous_cannot_delete(client, make_event):
 def test_search_is_limited_to_100_characters(client, db):
     assert client.get("/api/events", {"search": "a" * 100}).status_code == 200
     response = client.get("/api/events", {"search": "a " * 50 + "b"})
-    assert response.status_code == 400 and "search" in response.json()
+    assert response.status_code == 400 and "search" in response.json()["errors"]

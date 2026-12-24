@@ -44,7 +44,7 @@ def test_only_the_owning_organizer_can_change(client, as_user, attendee, organiz
 def test_capacity_cannot_drop_below_confirmed(as_user, organizer, make_event):
     event = make_event(capacity=10, confirmed_count=4)
     response = patch(as_user(organizer), event, capacity=3)
-    assert response.status_code == 400 and "capacity" in response.json()
+    assert response.status_code == 400 and "capacity" in response.json()["errors"]
     assert patch(as_user(organizer), event, capacity=4).status_code == 200
 
 

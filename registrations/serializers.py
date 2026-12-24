@@ -23,4 +23,5 @@ class ErrorSerializer(serializers.Serializer):
     """Shape of an error body, used by the API docs."""
 
     detail = serializers.CharField()
-    code = serializers.CharField(required=False)
+    code = serializers.CharField()
+    errors = serializers.DictField(required=False, help_text="Only when code is invalid.")

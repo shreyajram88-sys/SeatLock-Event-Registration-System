@@ -56,7 +56,7 @@ def test_server_controlled_fields_are_ignored(as_user, organizer, attendee):
 )
 def test_invalid_values_are_400(as_user, organizer, field, value):
     response = post(as_user(organizer), **{field: value})
-    assert response.status_code == 400 and field in response.json()
+    assert response.status_code == 400 and field in response.json()["errors"]
 
 
 @pytest.mark.parametrize("body", [{}, [], None])

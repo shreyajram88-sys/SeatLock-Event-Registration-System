@@ -37,10 +37,21 @@ def update_event(*, event_id: int, changes: dict) -> Event:
             raise ValidationError(
                 {"capacity": [f"{event.confirmed_count} seats are already confirmed."]}
             )
+        moved = any(
+            field in changes and changes[field] != getattr(event, field)
+            for field in ("date_time", "location")
+        )
         for field, value in changes.items():
             setattr(event, field, value)
         # Naming the fields keeps confirmed_count out of the UPDATE.
         event.save(update_fields=[*changes, "updated_at"])
+        if moved:
+            # Before promotion, so someone promoted now gets one email, not two.
+            user_ids = Registration.objects.filter(
+                event=event,
+                status__in=[Registration.Status.CONFIRMED, Registration.Status.WAITLISTED],
+            ).values_list("user_id", flat=True)
+            enqueue(OutboxMessage.Kind.EVENT_UPDATED, list(user_ids), event)
         if "capacity" in changes:
             promote_waitlisted(event)
     return event

@@ -60,3 +60,4 @@ class EventWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Event
         fields = ["title", "description", "date_time", "location", "capacity"]
+        extra_kwargs = {"description": {"max_length": 5000}}

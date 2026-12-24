@@ -37,7 +37,7 @@ def test_register_ignores_privileged_fields(client):
 def test_duplicate_email_any_case_is_400(client):
     register(client)
     r = register(client, email=" ASHA@Example.com ")
-    assert r.status_code == 400 and "email" in r.json()
+    assert r.status_code == 400 and "email" in r.json()["errors"]
 
 
 def test_duplicate_that_slips_past_validation_is_400(client):
@@ -45,7 +45,7 @@ def test_duplicate_that_slips_past_validation_is_400(client):
     # Simulate the race: the pre-check sees no existing user.
     with patch("accounts.serializers.email_taken", return_value=False):
         r = register(client)
-    assert r.status_code == 400 and "email" in r.json()
+    assert r.status_code == 400 and "email" in r.json()["errors"]
 
 
 @pytest.mark.parametrize("body", [{}, {"email": None, "name": None, "password": None}, []])
