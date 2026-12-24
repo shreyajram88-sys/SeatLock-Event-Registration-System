@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from events.models import Event
 from events.pagination import EventPagination
+from registrations.idempotency import fingerprint_of, run_idempotent
 from registrations.models import Registration
 from registrations.serializers import RegistrationSerializer
 from registrations.services import cancel_registration, register
@@ -16,8 +17,24 @@ class RegisterView(generics.GenericAPIView):
 
     def post(self, request, pk):
         event = get_object_or_404(self.get_queryset(), pk=pk)
-        registration = register(user_id=request.user.id, event_id=event.pk)
-        return Response(self.get_serializer(registration).data, status=status.HTTP_201_CREATED)
+
+        def operation():
+            registration = register(user_id=request.user.id, event_id=event.pk)
+            return status.HTTP_201_CREATED, self.get_serializer(registration).data
+
+        key = request.headers.get("Idempotency-Key")
+        if key is None:
+            code, body = operation()
+            return Response(body, status=code)
+
+        code, body, replayed = run_idempotent(
+            user_id=request.user.id,
+            key=key,
+            fingerprint=fingerprint_of(request),
+            operation=operation,
+        )
+        headers = {"Idempotent-Replayed": "true"} if replayed else None
+        return Response(body, status=code, headers=headers)
 
 
 class MyRegistrationsView(generics.ListAPIView):
