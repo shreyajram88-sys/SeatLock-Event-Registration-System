@@ -16,6 +16,9 @@ services:
       - key: CONN_MAX_AGE
         value: "60"
       # Verify after deploying; see docs/deployment.md.
+      # The embedding model doesn't fit in 512 MB; see docs/performance.md.
+      - key: SEMANTIC_SEARCH
+        value: "0"
       - key: NUM_PROXIES
         value: "1"
       - key: POSTGRES_SSLMODE

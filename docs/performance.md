@@ -38,6 +38,20 @@ About 200 events: half list requests, a third event details, a sixth searches.
 | before | 181 | 0 | 270 ms | 380 ms | 470 ms |
 | after | 406 | 0 | 120 ms | 210 ms | 240 ms |
 
+## Search and memory
+
+Measured on 24 December 2026, running the free-tier start script (API and worker together) in a local container limited to 512 MB, with 211 events.
+
+| Setting | Peak memory | Result |
+|---|---|---|
+| Semantic search on, 2 web processes | 512 MB (the limit) | a web process was killed for running out of memory |
+| Semantic search on, 1 web process | 512 MB (the limit) | a web process and a worker process were killed |
+| Semantic search off | 302 MB | no processes killed |
+
+So `render.yaml` sets `SEMANTIC_SEARCH=0`: the free deployment searches by words only.
+
+With the model on and one web process, one search at a time took 19 ms (median) and 16 at once took 106 ms. This is on a laptop (i7-14650HX), not on free hosting.
+
 ## Run it yourself
 
 In Windows PowerShell, with the requirements from `requirements-dev.txt` installed:

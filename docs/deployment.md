@@ -6,6 +6,7 @@ One free Render web service runs both the API and the email worker. Render's fre
 
 ## What the free tier means
 
+- Search uses words only (`SEMANTIC_SEARCH=0`): the embedding model [doesn't fit in 512 MB](performance.md#search-and-memory).
 - The service sleeps after 15 minutes without traffic and takes about a minute to wake. Queued email waits until then.
 - Emails are only written to the log, **including the recipient's address**, so don't invite real users to this demo. Free Render services block the usual mail ports.
 - Neon's free plan has a monthly compute allowance, and the email sweep keeps the database awake whenever the service is awake. Don't use an uptime pinger to stop the service sleeping: it could use up the allowance.
