@@ -22,7 +22,9 @@ def test_retry_replays_the_first_response(as_user, attendee, make_event):
 def test_same_key_for_another_event_is_422(as_user, attendee, make_event):
     api = as_user(attendee)
     register(api, make_event(), "k1")
-    assert register(api, make_event(), "k1").status_code == 422
+    response = register(api, make_event(), "k1")
+    assert response.status_code == 422
+    assert response.json()["code"] == "idempotency_key_reused"
     assert Registration.objects.count() == 1
 
 

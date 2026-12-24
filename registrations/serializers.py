@@ -17,3 +17,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
         model = Registration
         fields = ["id", "status", "registered_at", "event"]
         read_only_fields = fields
+
+
+class ErrorSerializer(serializers.Serializer):
+    """Shape of an error body, used by the API docs."""
+
+    detail = serializers.CharField()
+    code = serializers.CharField(required=False)

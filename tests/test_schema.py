@@ -16,3 +16,12 @@ def test_schema_lists_the_api(client, db):
 
 def test_docs_page_is_public(client, db):
     assert client.get("/api/docs").status_code == 200
+
+
+def test_schema_lists_registration_errors(client, db):
+    response = client.get("/api/schema", HTTP_ACCEPT="application/vnd.oai.openapi+json")
+    paths = response.json()["paths"]
+    register = paths["/api/events/{id}/register"]["post"]["responses"]
+    cancel = paths["/api/registrations/{id}/cancel"]["post"]["responses"]
+    assert {"201", "400", "404", "409", "422"} <= set(register)
+    assert {"200", "404", "409"} <= set(cancel)

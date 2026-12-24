@@ -1,6 +1,7 @@
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.response import Response
 
@@ -8,7 +9,7 @@ from events.models import Event
 from events.pagination import EventPagination
 from registrations.idempotency import fingerprint_of, run_idempotent
 from registrations.models import Registration
-from registrations.serializers import RegistrationSerializer
+from registrations.serializers import ErrorSerializer, RegistrationSerializer
 from registrations.services import cancel_registration, register
 
 
@@ -18,7 +19,16 @@ class RegisterView(generics.GenericAPIView):
 
     @extend_schema(
         request=None,
-        responses={201: RegistrationSerializer},
+        responses={
+            201: RegistrationSerializer,
+            400: OpenApiResponse(OpenApiTypes.OBJECT, description="Invalid Idempotency-Key."),
+            404: OpenApiResponse(ErrorSerializer, description="No such event."),
+            409: OpenApiResponse(
+                ErrorSerializer,
+                description="event_full, already_registered or event_closed.",
+            ),
+            422: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused."),
+        },
         parameters=[
             OpenApiParameter(
                 "Idempotency-Key",
@@ -65,7 +75,14 @@ class MyRegistrationsView(generics.ListAPIView):
 class CancelRegistrationView(generics.GenericAPIView):
     serializer_class = RegistrationSerializer
 
-    @extend_schema(request=None, responses=RegistrationSerializer)
+    @extend_schema(
+        request=None,
+        responses={
+            200: RegistrationSerializer,
+            404: OpenApiResponse(ErrorSerializer, description="Not one of your registrations."),
+            409: OpenApiResponse(ErrorSerializer, description="event_closed."),
+        },
+    )
     def post(self, request, pk):
         try:
             registration = cancel_registration(user_id=request.user.id, registration_id=pk)

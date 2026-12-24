@@ -37,10 +37,10 @@ python manage.py runserver
 | `PATCH /api/events/{id}` | any event fields (owner) | the updated event |
 | `POST /api/events/{id}/cancel` | none (owner) | the cancelled event |
 | `POST /api/events/{id}/register` | none (logged in) | your new registration |
-| `GET /api/registrations/me` | none | your registrations, newest first |
+| `GET /api/registrations/me` | `page`, `page_size` as query parameters | your registrations, newest first, 20 per page (at most 100) |
 | `POST /api/registrations/{id}/cancel` | none (owner) | the cancelled registration |
 
-Registering returns 409 with a `code` of `event_full`, `already_registered` or `event_closed`. To retry safely, send an `Idempotency-Key` header (any unique string up to 255 characters): a repeat with the same key returns the first successful response instead of acting again.
+Registering returns 409 with a `code` of `event_full`, `already_registered` or `event_closed`. To retry safely, send an `Idempotency-Key` header (any unique string up to 255 characters): a repeat with the same key returns the first successful response, marked `Idempotent-Replayed: true`, instead of acting again. A replay shows that original response, not the current state: if you have cancelled since, it still says `confirmed`, so use a new key for each new attempt. Reusing a key for a different request returns 422 with the code `idempotency_key_reused`.
 
 Cancelling an event also cancels everyone's registration for it. Registrations can't be cancelled after the event starts.
 

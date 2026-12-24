@@ -16,6 +16,9 @@ class KeyReused(APIException):
     default_detail = "This Idempotency-Key was already used for a different request."
     default_code = "idempotency_key_reused"
 
+    def __init__(self):
+        super().__init__({"detail": self.default_detail, "code": self.default_code})
+
 
 def fingerprint_of(request) -> str:
     return hashlib.sha256(f"{request.method} {request.path}".encode()).hexdigest()
