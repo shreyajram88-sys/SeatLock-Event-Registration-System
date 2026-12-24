@@ -76,7 +76,7 @@ The stress tests in `tests/test_concurrency.py` send simultaneous requests, each
 | With the row lock | 5 (the other 45 get 409) |
 | With the lock removed | 50 |
 
-With the lock removed, 5 of the 6 stress tests failed. The one that still passed covers retries with the same key, which the unique index protects.
+With the lock removed, the 50-user race fails, and so do the tests that race registration against a cancellation, a capacity cut and an event cancellation. Some other tests can still pass, because unique indexes or other checks also protect those cases.
 
 ## What the database enforces already
 
