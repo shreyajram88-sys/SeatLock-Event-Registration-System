@@ -1,0 +1,47 @@
+# Render Blueprint. See docs/deployment.md.
+services:
+  - type: web
+    name: seatlock
+    runtime: docker
+    plan: free
+    dockerCommand: sh scripts/start-free.sh
+    healthCheckPath: /healthz
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: HTTPS_ONLY
+        value: "1"
+      - key: WEB_WORKERS
+        value: "1"
+      - key: CONN_MAX_AGE
+        value: "60"
+      # Verify after deploying; see docs/deployment.md.
+      - key: NUM_PROXIES
+        value: "1"
+      - key: POSTGRES_SSLMODE
+        value: require
+      # Entered in the dashboard, from Neon.
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: seatlock-redis
+          property: connectionString
+      - key: CACHE_URL
+        fromService:
+          type: keyvalue
+          name: seatlock-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: seatlock-redis
+    plan: free
+    # Reachable only from inside Render.
+    ipAllowList: []

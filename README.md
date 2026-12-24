@@ -2,7 +2,9 @@
 
 An event registration backend built with Django REST Framework and PostgreSQL. Its goal is to never oversell a seat, even when many people register at once.
 
-**Status:** phases 1 to 4 of the roadmap below. You can create accounts, browse and search events, register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background.
+**Status:** phases 1 to 5 of the roadmap below. You can create accounts, browse and search events, register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background. It is not deployed yet.
+
+In [local load tests](docs/performance.md), 1,000 people registering at once for 100 seats got exactly 100 confirmed, 900 waitlisted and no errors.
 
 ## Setup (Windows PowerShell)
 
@@ -64,6 +66,30 @@ Event fields are `title`, `description` (optional), `date_time`, `location` and 
 
 With the server running, try the API at http://localhost:8000/api/docs.
 
+### Errors
+
+Every error is JSON with a `detail` message and a `code`. Invalid input has the code `invalid` and lists the problems by field:
+
+```json
+{"detail": "Invalid input.", "code": "invalid", "errors": {"email": ["Enter a valid email address."]}}
+```
+
+### Rate limits
+
+| Requests | Limit per minute |
+|---|---|
+| Log in, per address | 10 |
+| Sign up, per address | 5 |
+| Refresh a token, per address | 30 |
+| Anonymous requests, per address | 120 |
+| Logged-in requests, per user | 300 |
+
+Over the limit returns 429 with the code `throttled` and a `Retry-After` header. Counts are kept in Redis; if Redis is down, requests are let through unlimited.
+
+### Logs and health
+
+Each request writes one JSON log line with its method, path, status, duration, user id and request id. The id is returned in `X-Request-ID`. `GET /healthz` says the process is up, and `GET /readyz` that the database is reachable.
+
 Everyone who signs up is an attendee. To make someone an organizer:
 
 ```powershell
@@ -111,6 +137,13 @@ Run a single worker with `-B`, or the 30-second sweep is scheduled more than onc
 - Emails are unique, ignoring letter case.
 - An event's confirmed count can't exceed its capacity.
 - A user can't hold two active registrations for one event.
+
+## Performance and deployment
+
+- [Load test results and query plans](docs/performance.md)
+- [Deploying for free with Render and Neon](docs/deployment.md)
+
+While Redis is down, registering still works but can take around 10 seconds.
 
 ## Roadmap
 

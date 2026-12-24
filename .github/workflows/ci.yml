@@ -41,4 +41,8 @@ jobs:
       - run: ruff check .
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml
+      - run: python manage.py check --deploy --fail-level WARNING
+        env:
+          HTTPS_ONLY: "1"
+          DJANGO_SECRET_KEY: ci-only-key-long-enough-for-the-deployment-check-0123456789
       - run: pytest -v
