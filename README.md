@@ -4,7 +4,7 @@ An event registration backend built with Django REST Framework and PostgreSQL. I
 
 **Status:** phases 1 to 6 of the roadmap below. You can create accounts, browse and search events (by words or by meaning), register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background. It is not deployed yet.
 
-In a [search test](docs/search-evaluation.md) on 100 made-up events and 50 queries, meaning-based search found 95% of the right events in the first five results, against 32% for plain text matching.
+In a [search test](docs/search-evaluation.md) on 100 made-up events and 50 queries, meaning-based search (`mode=semantic`) found 95% of the right events in the first five results, the default `hybrid` mode 86%, and plain text matching 32%.
 
 In [local load tests](docs/performance.md), 1,000 people registering at once for 100 seats got exactly 100 confirmed, 900 waitlisted and no errors.
 

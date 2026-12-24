@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
 
 from events.models import Event
@@ -47,9 +48,9 @@ def test_only_a_text_change_is_embedded_again(make_event, fake_embedder):
     event.confirmed_count = 1
     event.save(update_fields=["confirmed_count", "updated_at"])
     assert embed_stale_events() == 0
+    before = EventEmbedding.objects.get().content_hash
     event.title = "Jazz night"
     event.save(update_fields=["title", "updated_at"])
-    before = EventEmbedding.objects.get().content_hash
     assert embed_stale_events() == 1
     assert EventEmbedding.objects.get().content_hash != before
 
@@ -70,3 +71,24 @@ def test_past_and_cancelled_events_are_skipped(make_event):
     make_event(status="cancelled")
     make_event(date_time=timezone.now() - timedelta(days=1))
     assert embed_stale_events() == 0
+
+
+def test_nothing_is_embedded_when_semantic_search_is_off(make_event, fake_embedder, settings):
+    settings.SEMANTIC_SEARCH = False
+    make_event()
+    assert embed_stale_events() == 0 and fake_embedder.documents == 0
+
+
+def test_a_text_edit_drops_the_old_embedding_at_once(as_user, organizer, make_event):
+    event = make_event(title="Jazz concert")
+    embed_stale_events()
+    url = f"/api/events/{event.pk}"
+    as_user(organizer).patch(url, {"capacity": 20}, format="json")
+    assert EventEmbedding.objects.count() == 1
+    as_user(organizer).patch(url, {"title": "Python programming"}, format="json")
+    assert EventEmbedding.objects.count() == 0
+
+
+def test_the_command_fetches_the_model_even_with_nothing_to_embed(fake_embedder):
+    call_command("embed_events")
+    assert fake_embedder.downloads == 1

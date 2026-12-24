@@ -37,6 +37,10 @@ class FakeEmbedder:
     def __init__(self):
         self.documents = 0
         self.during = None
+        self.downloads = 0
+
+    def download(self):
+        self.downloads += 1
 
     def vector(self, text):
         words = set(text.lower().split())
@@ -60,6 +64,7 @@ def fake_embedder(monkeypatch):
     from search import embedder
 
     fake = FakeEmbedder()
+    monkeypatch.setattr(embedder, "download", fake.download)
     monkeypatch.setattr(embedder, "embed_documents", fake.embed_documents)
     monkeypatch.setattr(embedder, "embed_query", fake.embed_query)
     return fake

@@ -93,8 +93,21 @@ def text_for(event: Event) -> str:
     return f"{event.title}\n{event.location}\n{event.description}"
 
 
+def content_hash(event: Event) -> str:
+    return hashlib.sha256(text_for(event).encode()).hexdigest()
+
+
+def drop_outdated_embedding(event: Event) -> None:
+    """So an edited event is never ranked by its old text while it waits."""
+    EventEmbedding.objects.filter(event_id=event.pk).exclude(
+        content_hash=content_hash(event)
+    ).delete()
+
+
 def embed_stale_events(limit: int = 100) -> int:
     """Embed events that are new or whose text changed. Returns how many."""
+    if not settings.SEMANTIC_SEARCH:
+        return 0
     candidates = list(
         upcoming_events()
         .filter(
@@ -107,7 +120,7 @@ def embed_stale_events(limit: int = 100) -> int:
     )
     changed = []
     for event in candidates:
-        digest = hashlib.sha256(text_for(event).encode()).hexdigest()
+        digest = content_hash(event)
         existing = getattr(event, "embedding", None)
         if existing and existing.content_hash == digest and existing.model == embedder.MODEL:
             # Something else changed, such as the seat count: just note it was checked.

@@ -2,7 +2,9 @@ FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# The cache stays out of the image; it lets a retried build keep earlier downloads.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --retries 10 --timeout 60 --resume-retries 10 -r requirements.txt
 # Fetch the embedding model into its own layer, so code changes don't repeat it.
 COPY search/embedder.py search/embedder.py
 RUN python -c "from search.embedder import download; download()"

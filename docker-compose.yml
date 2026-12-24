@@ -67,7 +67,7 @@ services:
   worker:
     <<: *app
     # -B runs the 30-second sweep inside this one worker. Use a single replica.
-    command: celery -A config worker -B --schedule /tmp/celerybeat-schedule --loglevel=info
+    command: celery -A config worker -B --concurrency=2 --schedule /tmp/celerybeat-schedule --loglevel=info
     depends_on:
       # The API runs the migrations, so wait until it is up.
       api:
