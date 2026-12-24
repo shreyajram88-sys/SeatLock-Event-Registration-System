@@ -52,3 +52,17 @@ python loadtest/burst.py seed.json
 ```
 
 `seed.json` holds access tokens for the test users. It is ignored by git; delete it afterwards.
+
+## Query plans
+
+`loadtest/explain.py` loads 10,000 events, 100,000 registrations, 20,000 users and 105,000 queued emails (5,000 unsent), then runs `EXPLAIN (ANALYZE, BUFFERS)` on the main queries. Times are execution times on the laptop above.
+
+| Query | Before | After | Plan and change |
+|---|---|---|---|
+| Event list, first page | 0.04 ms | 0.04 ms | Already uses the `(date_time, id)` index. No change. |
+| Event search | 5.2 ms | 0.13 ms | Read every upcoming event. Added trigram (`pg_trgm`) indexes on title, description and location. |
+| My registrations | 0.05 ms | 0.07 ms | Already uses the `(user_id, status)` index. No change. |
+| Next on the waitlist | 0.03 ms | 0.03 ms | Already uses the queue index. No change. |
+| Next email to send | 9.7 ms | 0.03 ms | Read past all 100,000 sent rows, and would slow as they pile up. Replaced the index with one on unsent rows in send order. |
+
+Limits: trigram indexes make writing events a little slower, do nothing for searches shorter than three characters, and freshly added events are only searched this fast once PostgreSQL has vacuumed the table.

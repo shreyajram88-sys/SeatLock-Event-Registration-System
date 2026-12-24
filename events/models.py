@@ -1,6 +1,8 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Upper
 
 
 class Event(models.Model):
@@ -32,7 +34,13 @@ class Event(models.Model):
                 condition=Q(status__in=["active", "cancelled"]), name="event_status_valid"
             ),
         ]
-        indexes = [models.Index(fields=["date_time", "id"], name="event_date_idx")]
+        indexes = [
+            models.Index(fields=["date_time", "id"], name="event_date_idx"),
+            # Search is UPPER(column) LIKE '%word%', which a B-tree can't serve.
+            GinIndex(OpClass(Upper("title"), name="gin_trgm_ops"), name="event_title_trgm"),
+            GinIndex(OpClass(Upper("description"), name="gin_trgm_ops"), name="event_desc_trgm"),
+            GinIndex(OpClass(Upper("location"), name="gin_trgm_ops"), name="event_loc_trgm"),
+        ]
 
     def __str__(self):
         return self.title

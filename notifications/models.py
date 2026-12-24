@@ -27,9 +27,10 @@ class OutboxMessage(models.Model):
     class Meta:
         indexes = [
             models.Index(
-                fields=["next_attempt_at"],
+                # In send order, and without the sent rows that pile up.
+                fields=["id"],
                 condition=Q(sent_at__isnull=True),
-                name="outbox_due_idx",
+                name="outbox_unsent_idx",
             )
         ]
 
