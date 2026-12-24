@@ -1,0 +1,54 @@
+# Performance
+
+Measured on 2026-12-24, on one laptop: Intel Core i7-14650HX, 23.6 GB RAM, Windows 11, with Docker Desktop (24 CPUs, 11.5 GB). The load generator ran on the same machine, so it competed with the server for CPU. These are local figures, not the speed of a hosted deployment.
+
+Rate limiting and debug mode were off.
+
+## Before and after
+
+"Before" is Django's development server (`runserver`), a new database connection per request. "After" is gunicorn with 2 processes of 8 threads and reused connections.
+
+### Registration burst: many users, one event with 100 seats
+
+Every user sends one request at the same moment.
+
+| Users | Server | Errors | Confirmed | Waitlisted | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|---|
+| 100 | before | 0 | 100 | 0 | 2.5 s | 3.7 s | 3.8 s |
+| 100 | after | 0 | 100 | 0 | 0.8 s | 1.3 s | 1.3 s |
+| 500 | before | **148** | 100 | 252 | 3.9 s | 15.8 s | 29.0 s |
+| 500 | after | 0 | 100 | 400 | 2.5 s | 4.2 s | 4.6 s |
+| 1,000 | before | **708** | 100 | 192 | 5.7 s | 7.0 s | 15.5 s |
+| 1,000 | after, run 1 | 0 | 100 | 900 | 4.0 s | 7.0 s | 7.3 s |
+| 1,000 | after, run 2 | 0 | 100 | 900 | 3.4 s | 6.7 s | 7.0 s |
+| 1,000 | after, run 3 | 0 | 100 | 900 | 7.7 s | 14.0 s | 14.4 s |
+
+No run oversold: confirmed registrations never passed 100.
+
+Runs vary: the slowest 1,000-user run took about twice as long as the others.
+
+The "before" errors were HTTP 500s. The development server starts a thread for every request, and each opens its own database connection, so it ran past PostgreSQL's limit of 100. Gunicorn has a fixed number of threads, so extra requests wait instead. All registrations for one event take turns on its row lock, which is why latency grows with the size of the burst.
+
+### Browsing: 50 users for 60 seconds, no pause between requests
+
+About 200 events: half list requests, a third event details, a sixth searches.
+
+| Server | Requests/s | Errors | p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| before | 181 | 0 | 270 ms | 380 ms | 470 ms |
+| after | 406 | 0 | 120 ms | 210 ms | 240 ms |
+
+## Run it yourself
+
+In Windows PowerShell, with the requirements from `requirements-dev.txt` installed:
+
+```powershell
+$env:RATE_LIMITS_ENABLED = "0"
+docker compose up -d --build --wait
+docker compose exec -T api python manage.py seed_loadtest --events 200 | Out-Null
+locust -f loadtest/locustfile.py --headless -u 50 -r 50 -t 60s --host http://127.0.0.1:8000
+docker compose exec -T api python manage.py seed_loadtest --users 1000 --capacity 100 | Set-Content -Encoding ascii seed.json
+python loadtest/burst.py seed.json
+```
+
+`seed.json` holds access tokens for the test users. It is ignored by git; delete it afterwards.

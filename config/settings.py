@@ -89,6 +89,10 @@ DATABASES = {
         'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
         'OPTIONS': {'connect_timeout': 5},
+        # Reuse connections only under a server with a fixed pool of threads;
+        # runserver makes a new thread per request and would leak them.
+        'CONN_MAX_AGE': int(os.environ.get('CONN_MAX_AGE', '0')),
+        'CONN_HEALTH_CHECKS': True,
     }
 }
 
