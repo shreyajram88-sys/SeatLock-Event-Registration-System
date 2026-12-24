@@ -2,6 +2,27 @@
 
 The events and queries are made up. 100 events, 50 queries, written before any search was run on them.
 
+## Results
+
+Run `python manage.py evaluate_search` to reproduce. Recall@5 is the share of the right events found in the first five results. nDCG@10 also rewards putting them higher (1.00 is perfect).
+
+| Method | All 50: Recall@5 | All 50: nDCG@10 | Words (15): Recall@5 | Meaning (27): Recall@5 | Mixed (8): Recall@5 |
+|---|---|---|---|---|---|
+| substring (`GET /api/events?search=`) | 0.32 | 0.32 | 0.93 | 0.04 | 0.12 |
+| keyword (PostgreSQL full text) | 0.61 | 0.56 | 0.97 | 0.33 | 0.88 |
+| semantic (embeddings) | **0.95** | **0.92** | 1.00 | 0.93 | 0.94 |
+| hybrid (both, merged) | 0.86 | 0.83 | 1.00 | 0.78 | 0.88 |
+
+**Hybrid did not win.** It is far better than words alone, but worse than meaning alone. When a query shares no useful words with the right event, the word ranking still contributes matches on incidental words, and merging by position lets them push the right answer down.
+
+The merge settings were not tuned afterwards: tuning on these 50 queries and then reporting them would overstate the result.
+
+## Limits
+
+- The data is made up, and the same author wrote the events and the queries.
+- 27 of the 50 queries were written to share few words with their answers, which favours semantic search. Real users may type exact words more often.
+- 100 events is small. Scores on a larger, real catalogue would differ.
+
 ## Labels to review
 
 For each query, the events counted as right. To change one, edit `evaluation/queries.json` (ids are in `evaluation/events.json`).

@@ -2,7 +2,9 @@
 
 An event registration backend built with Django REST Framework and PostgreSQL. Its goal is to never oversell a seat, even when many people register at once.
 
-**Status:** phases 1 to 5 of the roadmap below. You can create accounts, browse and search events, register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background. It is not deployed yet.
+**Status:** phases 1 to 6 of the roadmap below. You can create accounts, browse and search events (by words or by meaning), register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background. It is not deployed yet.
+
+In a [search test](docs/search-evaluation.md) on 100 made-up events and 50 queries, meaning-based search found 95% of the right events in the first five results, against 32% for plain text matching.
 
 In [local load tests](docs/performance.md), 1,000 people registering at once for 100 seats got exactly 100 confirmed, 900 waitlisted and no errors.
 
@@ -50,6 +52,7 @@ In this mode emails wait in the database until you start a worker with `docker c
 | `POST /api/auth/refresh` | `refresh` | a new `access` token |
 | `GET /api/auth/me` | none; send `Authorization: Bearer <access>` | the current user |
 | `GET /api/events` | `search`, `page`, `page_size` as query parameters | upcoming events (`search` up to 100 characters) |
+| `GET /api/events/search` | `q` (up to 200 characters) and `mode` (`hybrid`, `keyword`, `semantic`) | the 20 best upcoming events, and the `mode` used |
 | `GET /api/events/{id}` | none | one event with its remaining seats |
 | `POST /api/events` | event fields (organizers) | the new event |
 | `PATCH /api/events/{id}` | any event fields (owner) | the updated event |
@@ -81,6 +84,7 @@ Every error is JSON with a `detail` message and a `code`. Invalid input has the 
 | Log in, per address | 10 |
 | Sign up, per address | 5 |
 | Refresh a token, per address | 30 |
+| Search (`/api/events/search`), per address | 30 |
 | Anonymous requests, per address | 120 |
 | Logged-in requests, per user | 300 |
 
@@ -120,6 +124,16 @@ The stress tests in `tests/test_concurrency.py` send simultaneous requests, each
 
 Some other stress tests can still pass with the lock removed, because unique indexes or other checks also protect those cases.
 
+## How search works
+
+`GET /api/events/search` ranks upcoming events two ways: PostgreSQL full-text search for words, and vector similarity (`pgvector`) for meaning. `hybrid`, the default, merges the two with Reciprocal Rank Fusion. The model, `BAAI/bge-small-en-v1.5`, runs locally through `fastembed`, so there is no paid API.
+
+The worker embeds new and edited events; until then they are found by words only. If the model can't be used, search falls back to words and the response says `"mode": "keyword"`. Set `SEMANTIC_SEARCH=0` to turn the model off.
+
+In the [evaluation](docs/search-evaluation.md), `semantic` scored higher than `hybrid`.
+
+The Docker build downloads the model. Running outside Docker, fetch it and embed existing events once with `python manage.py embed_events`.
+
 ## How emails are sent
 
 Each change saves its email to an outbox table in the same transaction, so a crash can't record the change and lose the email. A Celery worker sends the queued rows, started right after the change is saved and again every 30 seconds. If Redis is down, registration still works and the email goes out later.
@@ -141,6 +155,7 @@ Run a single worker with `-B`, or the 30-second sweep is scheduled more than onc
 ## Performance and deployment
 
 - [Load test results and query plans](docs/performance.md)
+- [Search evaluation](docs/search-evaluation.md)
 - [Deploying for free with Render and Neon](docs/deployment.md)
 
 While Redis is down, registering still works and the email is sent later, but requests are slower. In local tests a registration took 3 seconds with Redis frozen and 8 seconds with its container stopped, mostly Docker being slow to give up on looking up its name.
