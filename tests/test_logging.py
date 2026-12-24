@@ -37,11 +37,12 @@ def test_one_log_line_per_request(attendee, client, caplog):
 @pytest.mark.django_db
 def test_logs_hold_no_secrets(attendee, client, caplog):
     credentials = {"email": attendee.email, "password": "s3cure-pass-91"}
-    with caplog.at_level(logging.DEBUG, logger="seatlock"):
+    with caplog.at_level(logging.DEBUG):
         access = client.post("/api/auth/login", credentials, format="json").json()["access"]
         client.get("/api/auth/me", headers={"Authorization": f"Bearer {access}"})
-    text = "\n".join(JsonFormatter().format(r) for r in request_lines(caplog))
-    assert text
+    # Every logger, not only the request line.
+    assert request_lines(caplog)
+    text = "\n".join(JsonFormatter().format(r) for r in caplog.records)
     for secret in [credentials["password"], access, attendee.email]:
         assert secret not in text
 
