@@ -5,8 +5,9 @@ from rest_framework.response import Response
 
 from events.models import Event
 from events.pagination import EventPagination
-from events.permissions import IsOrganizer
+from events.permissions import IsEventOwner, IsOrganizer
 from events.serializers import EventSerializer, EventWriteSerializer
+from events.services import cancel_event, update_event
 
 
 class EventListView(generics.ListAPIView):
@@ -34,6 +35,27 @@ class EventListView(generics.ListAPIView):
 
 
 class EventDetailView(generics.RetrieveAPIView):
-    permission_classes = [AllowAny]
     serializer_class = EventSerializer
     queryset = Event.objects.select_related("organizer")
+
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsOrganizer(), IsEventOwner()]
+        return [AllowAny()]
+
+    def patch(self, request, pk):
+        event = self.get_object()
+        serializer = EventWriteSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = update_event(event_id=event.pk, changes=serializer.validated_data)
+        return Response(EventSerializer(updated).data)
+
+
+class EventCancelView(generics.GenericAPIView):
+    permission_classes = [IsOrganizer, IsEventOwner]
+    serializer_class = EventSerializer
+    queryset = Event.objects.all()
+
+    def post(self, request, pk):
+        event = cancel_event(event_id=self.get_object().pk)
+        return Response(EventSerializer(event).data)

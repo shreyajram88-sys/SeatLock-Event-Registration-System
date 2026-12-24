@@ -1,0 +1,49 @@
+"""Changes to existing events.
+
+Every change locks the event row first. Registration (phase 3) must take the same
+lock, so that an edit and a registration can never interleave.
+"""
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import APIException, ValidationError
+
+from events.models import Event
+
+
+class EventClosed(APIException):
+    status_code = 409
+    default_detail = "This event is cancelled or has already started."
+    default_code = "event_closed"
+
+
+def _lock(event_id: int) -> Event:
+    return Event.objects.select_for_update().get(pk=event_id)
+
+
+def update_event(*, event_id: int, changes: dict) -> Event:
+    with transaction.atomic():
+        event = _lock(event_id)
+        if event.status == Event.Status.CANCELLED or event.date_time <= timezone.now():
+            raise EventClosed()
+        if changes.get("capacity", event.capacity) < event.confirmed_count:
+            raise ValidationError(
+                {"capacity": [f"{event.confirmed_count} seats are already confirmed."]}
+            )
+        for field, value in changes.items():
+            setattr(event, field, value)
+        # Naming the fields keeps confirmed_count out of the UPDATE.
+        event.save(update_fields=[*changes, "updated_at"])
+    return event
+
+
+def cancel_event(*, event_id: int) -> Event:
+    with transaction.atomic():
+        event = _lock(event_id)
+        if event.status == Event.Status.CANCELLED:
+            return event
+        if event.date_time <= timezone.now():
+            raise EventClosed()
+        event.status = Event.Status.CANCELLED
+        event.save(update_fields=["status", "updated_at"])
+    return event
