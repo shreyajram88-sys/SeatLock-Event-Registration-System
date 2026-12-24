@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
 from events.models import Event
+from registrations.models import Registration
 
 
 class EventClosed(APIException):
@@ -48,5 +49,11 @@ def cancel_event(*, event_id: int) -> Event:
         if event.date_time <= timezone.now():
             raise EventClosed()
         event.status = Event.Status.CANCELLED
-        event.save(update_fields=["status", "updated_at"])
+        event.confirmed_count = 0
+        event.save(update_fields=["status", "confirmed_count", "updated_at"])
+        # Bulk updates skip auto_now, so updated_at is set here.
+        Registration.objects.filter(
+            event=event,
+            status__in=[Registration.Status.CONFIRMED, Registration.Status.WAITLISTED],
+        ).update(status=Registration.Status.CANCELLED, updated_at=timezone.now())
     return event

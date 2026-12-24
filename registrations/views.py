@@ -1,10 +1,13 @@
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
 
 from events.models import Event
+from events.pagination import EventPagination
+from registrations.models import Registration
 from registrations.serializers import RegistrationSerializer
-from registrations.services import register
+from registrations.services import cancel_registration, register
 
 
 class RegisterView(generics.GenericAPIView):
@@ -15,3 +18,26 @@ class RegisterView(generics.GenericAPIView):
         event = get_object_or_404(self.get_queryset(), pk=pk)
         registration = register(user_id=request.user.id, event_id=event.pk)
         return Response(self.get_serializer(registration).data, status=status.HTTP_201_CREATED)
+
+
+class MyRegistrationsView(generics.ListAPIView):
+    serializer_class = RegistrationSerializer
+    pagination_class = EventPagination
+
+    def get_queryset(self):
+        return (
+            Registration.objects.filter(user_id=self.request.user.id)
+            .select_related("event")
+            .order_by("-registered_at", "-id")
+        )
+
+
+class CancelRegistrationView(generics.GenericAPIView):
+    serializer_class = RegistrationSerializer
+
+    def post(self, request, pk):
+        try:
+            registration = cancel_registration(user_id=request.user.id, registration_id=pk)
+        except Registration.DoesNotExist:
+            raise Http404 from None
+        return Response(self.get_serializer(registration).data)

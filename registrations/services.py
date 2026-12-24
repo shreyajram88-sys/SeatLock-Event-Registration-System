@@ -43,3 +43,22 @@ def register(*, user_id: int, event_id: int) -> Registration:
         event.confirmed_count += 1
         event.save(update_fields=["confirmed_count", "updated_at"])
     return registration
+
+
+def cancel_registration(*, user_id: int, registration_id: int) -> Registration:
+    with transaction.atomic():
+        # Unlocked read, only to learn which event to lock. Raises if not the caller's.
+        mine = Registration.objects.filter(user_id=user_id)
+        event = lock_event(mine.values_list("event_id", flat=True).get(pk=registration_id))
+        registration = mine.select_for_update().get(pk=registration_id)
+        if registration.status == Registration.Status.CANCELLED:
+            return registration
+        if event.date_time <= timezone.now():
+            raise EventClosed()
+        was_confirmed = registration.status == Registration.Status.CONFIRMED
+        registration.status = Registration.Status.CANCELLED
+        registration.save(update_fields=["status", "updated_at"])
+        if was_confirmed:
+            event.confirmed_count -= 1
+            event.save(update_fields=["confirmed_count", "updated_at"])
+    return registration
