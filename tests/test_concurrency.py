@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from registrations import views
 from registrations.models import Registration
-from registrations.services import EventFull
+from registrations.services import AlreadyRegistered
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -70,7 +70,9 @@ def test_50_users_race_for_5_seats(make_event):
     event = make_event(capacity=5)
     results = race([post(u, f"/api/events/{event.pk}/register") for u in users(50)])
     codes = [r.status_code for r in results]
-    assert (codes.count(201), codes.count(409)) == (5, 45)
+    assert codes.count(201) == 50
+    states = [r.json()["status"] for r in results]
+    assert (states.count("confirmed"), states.count("waitlisted")) == (5, 45)
     assert_consistent(event)
     assert event.confirmed_count == 5
 
@@ -143,7 +145,7 @@ def test_waiting_retries_recover_when_the_first_attempt_fails(make_event, monkey
             is_first = len(calls) == 1
         if is_first:
             sleep(1)  # Long enough for the other requests to queue on the key.
-            raise EventFull()
+            raise AlreadyRegistered()
         return real_register(**kwargs)
 
     monkeypatch.setattr(views, "register", fail_first)

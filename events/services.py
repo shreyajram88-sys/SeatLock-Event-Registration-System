@@ -10,6 +10,7 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from events.models import Event
 from registrations.models import Registration
+from registrations.promotion import promote_waitlisted
 
 
 class EventClosed(APIException):
@@ -38,6 +39,8 @@ def update_event(*, event_id: int, changes: dict) -> Event:
             setattr(event, field, value)
         # Naming the fields keeps confirmed_count out of the UPDATE.
         event.save(update_fields=[*changes, "updated_at"])
+        if "capacity" in changes:
+            promote_waitlisted(event)
     return event
 
 

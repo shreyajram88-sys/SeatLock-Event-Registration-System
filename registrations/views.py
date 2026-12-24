@@ -25,7 +25,7 @@ class RegisterView(generics.GenericAPIView):
             404: OpenApiResponse(ErrorSerializer, description="No such event."),
             409: OpenApiResponse(
                 ErrorSerializer,
-                description="event_full, already_registered or event_closed.",
+                description="already_registered or event_closed.",
             ),
             422: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused."),
         },

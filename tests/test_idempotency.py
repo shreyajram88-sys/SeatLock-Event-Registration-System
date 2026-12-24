@@ -1,5 +1,6 @@
 import pytest
 
+from events.models import Event
 from registrations.models import IdempotencyKey, Registration
 
 pytestmark = pytest.mark.django_db
@@ -35,12 +36,12 @@ def test_keys_are_per_user(as_user, attendee, organizer, make_event):
     assert response.status_code == 201 and Registration.objects.count() == 2
 
 
-def test_failed_attempt_is_not_stored(as_user, attendee, organizer, make_event):
-    event = make_event(capacity=1)
-    holder = register(as_user(organizer), event, "a").json()["id"]
-    assert register(as_user(attendee), event, "b").status_code == 409
-    as_user(organizer).post(f"/api/registrations/{holder}/cancel")
-    assert register(as_user(attendee), event, "b").status_code == 201
+def test_failed_attempt_is_not_stored(as_user, attendee, make_event):
+    event = make_event(status="cancelled")
+    api = as_user(attendee)
+    assert register(api, event, "b").status_code == 409
+    Event.objects.filter(pk=event.pk).update(status="active")
+    assert register(api, event, "b").status_code == 201
 
 
 @pytest.mark.parametrize("key", ["", "x" * 256])

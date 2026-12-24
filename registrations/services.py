@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException
 from events.models import Event
 from events.services import EventClosed, lock_event
 from registrations.models import Registration
+from registrations.promotion import promote_waitlisted
 
 ACTIVE = [Registration.Status.CONFIRMED, Registration.Status.WAITLISTED]
 
@@ -23,11 +24,6 @@ class AlreadyRegistered(Conflict):
     default_code = "already_registered"
 
 
-class EventFull(Conflict):
-    default_detail = "This event is full."
-    default_code = "event_full"
-
-
 def register(*, user_id: int, event_id: int) -> Registration:
     with transaction.atomic():
         # Everything below is decided from the locked row, so no one else can
@@ -37,11 +33,15 @@ def register(*, user_id: int, event_id: int) -> Registration:
             raise EventClosed()
         if Registration.objects.filter(user_id=user_id, event=event, status__in=ACTIVE).exists():
             raise AlreadyRegistered()
-        if event.confirmed_count >= event.capacity:
-            raise EventFull()
-        registration = Registration.objects.create(user_id=user_id, event=event)
-        event.confirmed_count += 1
-        event.save(update_fields=["confirmed_count", "updated_at"])
+        full = event.confirmed_count >= event.capacity
+        registration = Registration.objects.create(
+            user_id=user_id,
+            event=event,
+            status=Registration.Status.WAITLISTED if full else Registration.Status.CONFIRMED,
+        )
+        if not full:
+            event.confirmed_count += 1
+            event.save(update_fields=["confirmed_count", "updated_at"])
     return registration
 
 
@@ -61,4 +61,5 @@ def cancel_registration(*, user_id: int, registration_id: int) -> Registration:
         if was_confirmed:
             event.confirmed_count -= 1
             event.save(update_fields=["confirmed_count", "updated_at"])
+            promote_waitlisted(event)
     return registration

@@ -31,13 +31,6 @@ def test_registering_twice_is_409(as_user, attendee, make_event):
     assert Registration.objects.count() == 1
 
 
-def test_full_event_is_409(as_user, attendee, organizer, make_event):
-    event = make_event(capacity=1)
-    register(as_user(organizer), event)
-    response = register(as_user(attendee), event)
-    assert response.status_code == 409 and response.json()["code"] == "event_full"
-
-
 @pytest.mark.parametrize("closed", ["cancelled", "started"])
 def test_closed_event_is_409(as_user, attendee, make_event, closed):
     overrides = (
