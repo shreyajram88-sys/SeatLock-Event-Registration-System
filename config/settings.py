@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -81,6 +82,9 @@ DATABASES = {
         'OPTIONS': {'connect_timeout': 5},
     }
 }
+
+
+AUTH_USER_MODEL = "accounts.User"
 
 
 # Password validation
