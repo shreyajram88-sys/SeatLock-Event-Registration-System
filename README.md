@@ -2,7 +2,7 @@
 
 An event registration backend built with Django REST Framework and PostgreSQL. Its goal is to never oversell a seat, even when many people register at once.
 
-**Status:** phases 1 to 3 of the roadmap below. You can create accounts, browse and search events, register and cancel, and manage your own events as an organizer. The waitlist and emails are not built yet.
+**Status:** phases 1 to 4 of the roadmap below. You can create accounts, browse and search events, register, cancel and join a waitlist, and manage your own events as an organizer. Changes are emailed in the background.
 
 ## Setup (Windows PowerShell)
 
@@ -17,11 +17,27 @@ Copy-Item .env.example .env
 
 Edit `.env` and replace the two placeholder values. Then:
 
+To run everything (API, database, Redis and the email worker) in Docker:
+
 ```powershell
-docker compose up -d --wait
+docker compose up -d --build --wait
+```
+
+Emails are printed in the worker's log:
+
+```powershell
+docker compose logs -f worker
+```
+
+To work on the code, run only the database and Redis in Docker and the server on your machine:
+
+```powershell
+docker compose up -d --wait db redis
 python manage.py migrate
 python manage.py runserver
 ```
+
+In this mode emails wait in the database until you start a worker with `docker compose up -d worker`.
 
 ## API
 
@@ -40,7 +56,7 @@ python manage.py runserver
 | `GET /api/registrations/me` | `page`, `page_size` as query parameters | your registrations, newest first, 20 per page (at most 100) |
 | `POST /api/registrations/{id}/cancel` | none (owner) | the cancelled registration |
 
-Registering returns 409 with a `code` of `event_full`, `already_registered` or `event_closed`. To retry safely, send an `Idempotency-Key` header (any unique string up to 255 characters): a repeat with the same key returns the first successful response, marked `Idempotent-Replayed: true`, instead of acting again. A replay shows that original response, not the current state: if you have cancelled since, it still says `confirmed`, so use a new key for each new attempt. Reusing a key for a different request returns 422 with the code `idempotency_key_reused`.
+If the event is full, registering still returns 201, with the status `waitlisted`. When a seat frees up, or the organizer raises the capacity, whoever has waited longest is confirmed in the same transaction. Registering returns 409 with a `code` of `already_registered` or `event_closed`. To retry safely, send an `Idempotency-Key` header (any unique string up to 255 characters): a repeat with the same key returns the first successful response, marked `Idempotent-Replayed: true`, instead of acting again. A replay shows that original response, not the current state: if you have cancelled since, it still says `confirmed`, so use a new key for each new attempt. Reusing a key for a different request returns 422 with the code `idempotency_key_reused`.
 
 Cancelling an event also cancels everyone's registration for it. Registrations can't be cancelled after the event starts.
 
@@ -71,12 +87,20 @@ Tests run against PostgreSQL, because SQLite ignores row locks.
 
 The stress tests in `tests/test_concurrency.py` send simultaneous requests, each on its own database connection:
 
-| 50 users, 5 seats | Successful registrations |
+| 50 users, 5 seats | Confirmed seats |
 |---|---|
-| With the row lock | 5 (the other 45 get 409) |
+| With the row lock | 5 (the other 45 are waitlisted) |
 | With the lock removed | 50 |
 
-With the lock removed, the 50-user race fails, and so do the tests that race registration against a cancellation, a capacity cut and an event cancellation. Some other tests can still pass, because unique indexes or other checks also protect those cases.
+Some other stress tests can still pass with the lock removed, because unique indexes or other checks also protect those cases.
+
+## How emails are sent
+
+Each change saves its email to an outbox table in the same transaction, so a crash can't record the change and lose the email. A Celery worker sends the queued rows, started right after the change is saved and again every 30 seconds. If Redis is down, registration still works and the email goes out later.
+
+A failed email is retried after 2, 4, 8 and 16 minutes and abandoned after 5 attempts, with its error kept in the table. Delivery is **at-least-once**: if the worker stops between sending and recording, an email can be sent twice.
+
+Run a single worker with `-B`, or the 30-second sweep is scheduled more than once.
 
 ## What the database enforces already
 

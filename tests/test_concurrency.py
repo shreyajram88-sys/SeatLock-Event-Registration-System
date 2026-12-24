@@ -64,6 +64,24 @@ def assert_consistent(event):
     event.refresh_from_db()
     confirmed = Registration.objects.filter(event=event, status="confirmed").count()
     assert event.confirmed_count == confirmed <= event.capacity
+    waiting = Registration.objects.filter(event=event, status="waitlisted").exists()
+    if event.status == "active" and waiting:
+        assert event.confirmed_count == event.capacity, "a seat is free while someone waits"
+
+
+def test_cancels_and_newcomers_never_leave_a_seat_empty(make_event):
+    event = make_event(capacity=5)
+    everyone = users(30)
+    held = [post(u, f"/api/events/{event.pk}/register")().json()["id"] for u in everyone[:10]]
+    calls = [
+        post(u, f"/api/registrations/{pk}/cancel")
+        for u, pk in zip(everyone[:5], held[:5], strict=True)
+    ]
+    calls += [post(u, f"/api/events/{event.pk}/register") for u in everyone[10:]]
+    assert all(r.status_code < 500 for r in race(calls))
+    assert_consistent(event)
+    assert event.confirmed_count == 5
+    assert Registration.objects.filter(pk__in=held[5:], status="confirmed").count() == 5
 
 
 def test_50_users_race_for_5_seats(make_event):
