@@ -1,9 +1,10 @@
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import filters, generics, status
+from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from events.filters import BoundedSearchFilter
 from events.models import Event
 from events.pagination import EventPagination
 from events.permissions import IsEventOwner, IsOrganizer
@@ -14,7 +15,7 @@ from events.services import cancel_event, update_event
 class EventListView(generics.ListAPIView):
     serializer_class = EventSerializer
     pagination_class = EventPagination
-    filter_backends = [filters.SearchFilter]
+    filter_backends = [BoundedSearchFilter]
     search_fields = ["title", "description", "location"]
 
     def get_queryset(self):

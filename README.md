@@ -31,7 +31,7 @@ python manage.py runserver
 | `POST /api/auth/login` | `email`, `password` | `access` and `refresh` tokens |
 | `POST /api/auth/refresh` | `refresh` | a new `access` token |
 | `GET /api/auth/me` | none; send `Authorization: Bearer <access>` | the current user |
-| `GET /api/events` | `search`, `page`, `page_size` as query parameters | upcoming events |
+| `GET /api/events` | `search`, `page`, `page_size` as query parameters | upcoming events (`search` up to 100 characters) |
 | `GET /api/events/{id}` | none | one event with its remaining seats |
 | `POST /api/events` | event fields (organizers) | the new event |
 | `PATCH /api/events/{id}` | any event fields (owner) | the updated event |

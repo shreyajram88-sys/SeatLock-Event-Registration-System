@@ -76,3 +76,9 @@ def test_list_does_not_query_per_event(client, make_event, django_assert_max_num
 
 def test_anonymous_cannot_delete(client, make_event):
     assert client.delete(f"/api/events/{make_event().pk}").status_code in (401, 405)
+
+
+def test_search_is_limited_to_100_characters(client, db):
+    assert client.get("/api/events", {"search": "a" * 100}).status_code == 200
+    response = client.get("/api/events", {"search": "a " * 50 + "b"})
+    assert response.status_code == 400 and "search" in response.json()
