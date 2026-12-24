@@ -24,5 +24,9 @@ def not_found(request, exception=None):
     return JsonResponse({"detail": "Not found.", "code": "not_found"}, status=404)
 
 
+def bad_request(request, exception=None):
+    return JsonResponse({"detail": "Bad request.", "code": "bad_request"}, status=400)
+
+
 def server_error(request):
     return JsonResponse({"detail": "Internal server error.", "code": "server_error"}, status=500)

@@ -158,13 +158,20 @@ EMAIL_TIMEOUT = 10
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
 # Fail fast when Redis is down: the 30-second sweep sends the email later.
 CELERY_TASK_PUBLISH_RETRY = False
-CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout": 3}
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_connect_timeout": 1,
+    "socket_timeout": 2,
+    # Publishing happens in the request: one attempt, then leave it to the sweep.
+    "max_retries": 0,
+}
 # The default gives up after 100 tries and the worker exits.
 CELERY_BROKER_CONNECTION_MAX_RETRIES = None
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_IGNORE_RESULT = True
 # Keep our JSON format in the worker.
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+# Console emails are printed through this; they aren't warnings.
+CELERY_WORKER_REDIRECT_STDOUTS_LEVEL = "INFO"
 CELERY_BEAT_SCHEDULE = {
     "send-pending-emails": {
         "task": "notifications.tasks.send_pending_emails",

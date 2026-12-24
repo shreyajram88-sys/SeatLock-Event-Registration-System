@@ -25,7 +25,7 @@ Every user sends one request at the same moment.
 
 No run oversold: confirmed registrations never passed 100.
 
-Runs vary: the slowest 1,000-user run took about twice as long as the others.
+Runs vary: the slowest 1,000-user run took about twice as long as the others. Latency percentiles include failed requests, so the "before" rows at 500 and 1,000 users mix in errors. "Before" was run once per size.
 
 The "before" errors were HTTP 500s. The development server starts a thread for every request, and each opens its own database connection, so it ran past PostgreSQL's limit of 100. Gunicorn has a fixed number of threads, so extra requests wait instead. All registrations for one event take turns on its row lock, which is why latency grows with the size of the burst.
 
@@ -64,5 +64,7 @@ python loadtest/burst.py seed.json
 | My registrations | 0.05 ms | 0.07 ms | Already uses the `(user_id, status)` index. No change. |
 | Next on the waitlist | 0.03 ms | 0.03 ms | Already uses the queue index. No change. |
 | Next email to send | 9.7 ms | 0.03 ms | Read past all 100,000 sent rows, and would slow as they pile up. Replaced the index with one on unsent rows in send order. |
+
+These are the page queries only. The event list also counts all matches for pagination, which costs more: about 1 ms for the plain list and 2 to 4 ms for a search matching many events. The search figure above is for a rare word.
 
 Limits: trigram indexes make writing events a little slower, do nothing for searches shorter than three characters, and freshly added events are only searched this fast once PostgreSQL has vacuumed the table.

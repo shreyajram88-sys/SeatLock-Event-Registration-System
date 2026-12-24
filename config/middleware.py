@@ -32,6 +32,10 @@ class RequestIdMiddleware:
                     "status": response.status_code,
                     "duration_ms": round((time.monotonic() - started) * 1000, 1),
                     "user_id": user.pk if user and user.is_authenticated else None,
+                    # A count, not the addresses: used to set NUM_PROXIES.
+                    "forwarded_hops": len(
+                        [a for a in request.headers.get("X-Forwarded-For", "").split(",") if a]
+                    ),
                 },
             )
         finally:

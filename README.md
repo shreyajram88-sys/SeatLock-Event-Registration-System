@@ -143,7 +143,7 @@ Run a single worker with `-B`, or the 30-second sweep is scheduled more than onc
 - [Load test results and query plans](docs/performance.md)
 - [Deploying for free with Render and Neon](docs/deployment.md)
 
-While Redis is down, registering still works but can take around 10 seconds.
+While Redis is down, registering still works and the email is sent later, but requests are slower. In local tests a registration took 3 seconds with Redis frozen and 8 seconds with its container stopped, mostly Docker being slow to give up on looking up its name.
 
 ## Roadmap
 
