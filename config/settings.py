@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'accounts',
     'events',
     'registrations',
+    'notifications',
 ]
 
 MIDDLEWARE = [
@@ -106,6 +107,11 @@ SPECTACULAR_SETTINGS = {
         "RegistrationStatusEnum": "registrations.models.Registration.Status",
     },
 }
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = "SeatLock <no-reply@seatlock.test>"
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),

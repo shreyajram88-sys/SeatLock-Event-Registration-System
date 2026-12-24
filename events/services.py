@@ -9,6 +9,8 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
 from events.models import Event
+from notifications.models import OutboxMessage
+from notifications.services import enqueue
 from registrations.models import Registration
 from registrations.promotion import promote_waitlisted
 
@@ -55,8 +57,12 @@ def cancel_event(*, event_id: int) -> Event:
         event.confirmed_count = 0
         event.save(update_fields=["status", "confirmed_count", "updated_at"])
         # Bulk updates skip auto_now, so updated_at is set here.
-        Registration.objects.filter(
+        active = Registration.objects.filter(
             event=event,
             status__in=[Registration.Status.CONFIRMED, Registration.Status.WAITLISTED],
-        ).update(status=Registration.Status.CANCELLED, updated_at=timezone.now())
+        )
+        # Read the recipients before the update removes them from this filter.
+        user_ids = list(active.values_list("user_id", flat=True))
+        active.update(status=Registration.Status.CANCELLED, updated_at=timezone.now())
+        enqueue(OutboxMessage.Kind.EVENT_CANCELLED, user_ids, event)
     return event

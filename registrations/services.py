@@ -6,6 +6,8 @@ from rest_framework.exceptions import APIException
 
 from events.models import Event
 from events.services import EventClosed, lock_event
+from notifications.models import OutboxMessage
+from notifications.services import enqueue
 from registrations.models import Registration
 from registrations.promotion import promote_waitlisted
 
@@ -42,6 +44,12 @@ def register(*, user_id: int, event_id: int) -> Registration:
         if not full:
             event.confirmed_count += 1
             event.save(update_fields=["confirmed_count", "updated_at"])
+        kind = (
+            OutboxMessage.Kind.REGISTRATION_WAITLISTED
+            if full
+            else OutboxMessage.Kind.REGISTRATION_CONFIRMED
+        )
+        enqueue(kind, [user_id], event)
     return registration
 
 
@@ -58,6 +66,7 @@ def cancel_registration(*, user_id: int, registration_id: int) -> Registration:
         was_confirmed = registration.status == Registration.Status.CONFIRMED
         registration.status = Registration.Status.CANCELLED
         registration.save(update_fields=["status", "updated_at"])
+        enqueue(OutboxMessage.Kind.REGISTRATION_CANCELLED, [user_id], event)
         if was_confirmed:
             event.confirmed_count -= 1
             event.save(update_fields=["confirmed_count", "updated_at"])

@@ -1,0 +1,66 @@
+"""The transactional outbox. Delivery is at-least-once, never exactly-once."""
+
+from datetime import timedelta
+
+from django.core.mail import send_mail
+from django.db import transaction
+from django.utils import timezone
+
+from events.models import Event
+from notifications.emails import render
+from notifications.models import OutboxMessage
+
+MAX_ATTEMPTS = 5
+
+
+def enqueue(kind: str, user_ids: list[int], event: Event) -> None:
+    """Record emails. Call inside the transaction that made the change."""
+    context = {
+        "title": event.title,
+        "date_time": event.date_time.isoformat(),
+        "location": event.location,
+    }
+    OutboxMessage.objects.bulk_create(
+        [OutboxMessage(kind=kind, recipient_id=user_id, context=context) for user_id in user_ids]
+    )
+
+
+def _send_one() -> bool | None:
+    """Send the next due message. True: sent. False: failed. None: nothing due."""
+    with transaction.atomic():
+        message = (
+            # skip_locked lets several workers share the queue without doubling up.
+            OutboxMessage.objects.select_for_update(skip_locked=True, of=("self",))
+            .select_related("recipient")
+            .filter(
+                sent_at__isnull=True,
+                attempts__lt=MAX_ATTEMPTS,
+                next_attempt_at__lte=timezone.now(),
+            )
+            .order_by("id")
+            .first()
+        )
+        if message is None:
+            return None
+        try:
+            subject, body = render(message)
+            send_mail(subject, body, None, [message.recipient.email])
+        except Exception as error:  # Any failure must be recorded, not stop the queue.
+            message.attempts += 1
+            message.last_error = str(error)[:1000]
+            message.next_attempt_at = timezone.now() + timedelta(minutes=2**message.attempts)
+            message.save(update_fields=["attempts", "last_error", "next_attempt_at"])
+            return False
+        message.sent_at = timezone.now()
+        message.save(update_fields=["sent_at"])
+        return True
+
+
+def send_pending(limit: int = 100) -> int:
+    sent = 0
+    for _ in range(limit):
+        result = _send_one()
+        if result is None:
+            break
+        sent += result
+    return sent
