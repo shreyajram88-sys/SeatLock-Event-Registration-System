@@ -5,14 +5,17 @@ connections could not see the data and row locks would never be contended.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Lock
+from time import sleep
 
 import pytest
 from django.db import connection
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from registrations import views
 from registrations.models import Registration
+from registrations.services import EventFull
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -114,4 +117,38 @@ def test_event_cancel_racing_register(make_event, organizer):
     calls.insert(10, post(organizer, f"/api/events/{event.pk}/cancel"))
     assert all(r.status_code < 500 for r in race(calls))
     assert Registration.objects.filter(event=event, status="confirmed").count() == 0
+    assert_consistent(event)
+
+
+def test_20_simultaneous_cancels_release_one_seat(make_event):
+    event = make_event(capacity=5)
+    first, second = users(2)
+    pk = post(first, f"/api/events/{event.pk}/register")().json()["id"]
+    post(second, f"/api/events/{event.pk}/register")()
+    results = race([post(first, f"/api/registrations/{pk}/cancel")] * 20)
+    assert {r.status_code for r in results} == {200}
+    assert_consistent(event)
+    assert event.confirmed_count == 1
+
+
+def test_waiting_retries_recover_when_the_first_attempt_fails(make_event, monkeypatch):
+    event = make_event(capacity=5)
+    [user] = users(1)
+    real_register = views.register
+    guard, calls = Lock(), []
+
+    def fail_first(**kwargs):
+        with guard:
+            calls.append(1)
+            is_first = len(calls) == 1
+        if is_first:
+            sleep(1)  # Long enough for the other requests to queue on the key.
+            raise EventFull()
+        return real_register(**kwargs)
+
+    monkeypatch.setattr(views, "register", fail_first)
+    call = post(user, f"/api/events/{event.pk}/register", HTTP_IDEMPOTENCY_KEY="k")
+    codes = [r.status_code for r in race([call] * 6)]
+    assert (codes.count(409), codes.count(201)) == (1, 5)
+    assert Registration.objects.count() == 1
     assert_consistent(event)
