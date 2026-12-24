@@ -87,3 +87,9 @@ def test_deactivated_user_token_is_401(client):
     User.objects.update(is_active=False)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
     assert client.get("/api/auth/me").status_code == 401
+
+
+@pytest.mark.parametrize("password", [" s3cure-pass-91", "s3cure-pass-91 "])
+def test_password_with_edge_space_can_log_in(client, password):
+    register(client, password=password)
+    assert login(client, password=password).status_code == 200

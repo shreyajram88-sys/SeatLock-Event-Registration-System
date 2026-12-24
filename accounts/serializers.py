@@ -2,6 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from accounts.models import User, normalise_email
 
@@ -38,6 +39,13 @@ class RegisterSerializer(serializers.Serializer):
         except IntegrityError:
             # Another request registered this email after email_taken() ran.
             raise serializers.ValidationError({"email": [EMAIL_TAKEN]}) from None
+
+
+class LoginSerializer(TokenObtainPairSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Registration keeps edge spaces in passwords, so login must too.
+        self.fields["password"].trim_whitespace = False
 
 
 class UserSerializer(serializers.ModelSerializer):
