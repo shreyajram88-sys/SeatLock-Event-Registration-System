@@ -16,14 +16,17 @@ class EventClosed(APIException):
     default_detail = "This event is cancelled or has already started."
     default_code = "event_closed"
 
+    def __init__(self):
+        super().__init__({"detail": self.default_detail, "code": self.default_code})
 
-def _lock(event_id: int) -> Event:
+
+def lock_event(event_id: int) -> Event:
     return Event.objects.select_for_update().get(pk=event_id)
 
 
 def update_event(*, event_id: int, changes: dict) -> Event:
     with transaction.atomic():
-        event = _lock(event_id)
+        event = lock_event(event_id)
         if event.status == Event.Status.CANCELLED or event.date_time <= timezone.now():
             raise EventClosed()
         if changes.get("capacity", event.capacity) < event.confirmed_count:
@@ -39,7 +42,7 @@ def update_event(*, event_id: int, changes: dict) -> Event:
 
 def cancel_event(*, event_id: int) -> Event:
     with transaction.atomic():
-        event = _lock(event_id)
+        event = lock_event(event_id)
         if event.status == Event.Status.CANCELLED:
             return event
         if event.date_time <= timezone.now():

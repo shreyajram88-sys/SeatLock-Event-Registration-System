@@ -1,0 +1,45 @@
+"""Seat changes. Each runs in one transaction that locks the event row first."""
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import APIException
+
+from events.models import Event
+from events.services import EventClosed, lock_event
+from registrations.models import Registration
+
+ACTIVE = [Registration.Status.CONFIRMED, Registration.Status.WAITLISTED]
+
+
+class Conflict(APIException):
+    status_code = 409
+
+    def __init__(self):
+        super().__init__({"detail": self.default_detail, "code": self.default_code})
+
+
+class AlreadyRegistered(Conflict):
+    default_detail = "You are already registered for this event."
+    default_code = "already_registered"
+
+
+class EventFull(Conflict):
+    default_detail = "This event is full."
+    default_code = "event_full"
+
+
+def register(*, user_id: int, event_id: int) -> Registration:
+    with transaction.atomic():
+        # Everything below is decided from the locked row, so no one else can
+        # take the seat between the check and the insert.
+        event = lock_event(event_id)
+        if event.status == Event.Status.CANCELLED or event.date_time <= timezone.now():
+            raise EventClosed()
+        if Registration.objects.filter(user_id=user_id, event=event, status__in=ACTIVE).exists():
+            raise AlreadyRegistered()
+        if event.confirmed_count >= event.capacity:
+            raise EventFull()
+        registration = Registration.objects.create(user_id=user_id, event=event)
+        event.confirmed_count += 1
+        event.save(update_fields=["confirmed_count", "updated_at"])
+    return registration

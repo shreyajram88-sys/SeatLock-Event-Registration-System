@@ -59,6 +59,7 @@ Allowed values and counts are enforced by database constraints, not only by appl
 - Roles are assigned by the server. Organizers are promoted with a management command **(call)**.
 - Register, cancel and capacity edits lock the event row first, then touch registrations, all in one transaction.
 - Lowering capacity below `confirmed_count` is rejected.
+- Cancelling an event cancels its active registrations in the same transaction.
 - Registration for past or cancelled events is rejected **(call)**.
 - Cancelling someone else's registration returns 404 **(call)**.
 - A full event returns 409 until phase 4, then puts the user on the waitlist **(call)**.
