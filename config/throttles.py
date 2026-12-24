@@ -46,3 +46,7 @@ class SignUpThrottle(PerAddress):
 
 class RefreshThrottle(PerAddress):
     scope = "refresh"
+
+
+class SearchThrottle(PerAddress):
+    scope = "search"

@@ -25,6 +25,55 @@ def kick(monkeypatch):
     return mock
 
 
+class FakeEmbedder:
+    """Stands in for the model: words on the same topic share a direction."""
+
+    TOPICS = [
+        {"python", "coding", "programming", "bootcamp"},
+        {"music", "jazz", "concert"},
+        {"food", "cooking", "baking"},
+    ]
+
+    def __init__(self):
+        self.documents = 0
+        self.during = None
+
+    def vector(self, text):
+        words = set(text.lower().split())
+        values = [float(len(words & topic)) for topic in self.TOPICS]
+        # A last non-zero part, so no vector is all zeros.
+        return values + [0.0] * (383 - len(values)) + [0.1]
+
+    def embed_documents(self, texts):
+        self.documents += len(texts)
+        if self.during:
+            self.during()
+        return [self.vector(t) for t in texts]
+
+    def embed_query(self, text):
+        return self.vector(text)
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder(monkeypatch):
+    """No test downloads or runs the real model."""
+    from search import embedder
+
+    fake = FakeEmbedder()
+    monkeypatch.setattr(embedder, "embed_documents", fake.embed_documents)
+    monkeypatch.setattr(embedder, "embed_query", fake.embed_query)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def embed_kick(monkeypatch):
+    from search.tasks import embed_events
+
+    mock = Mock()
+    monkeypatch.setattr(embed_events, "delay", mock)
+    return mock
+
+
 @pytest.fixture(autouse=True)
 def fresh_rate_limits(settings):
     """In-memory limits, emptied per test, whatever .env says."""

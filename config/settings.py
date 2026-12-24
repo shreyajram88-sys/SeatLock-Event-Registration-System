@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'events',
     'registrations',
     'notifications',
+    'search',
 ]
 
 MIDDLEWARE = [
@@ -109,6 +110,8 @@ DATABASES = {
 AUTH_USER_MODEL = "accounts.User"
 
 CACHES = caches_for(os.environ.get("CACHE_URL"))
+# Set to 0 where the embedding model doesn't fit; search then uses words only.
+SEMANTIC_SEARCH = os.environ.get("SEMANTIC_SEARCH", "1") == "1"
 RATE_LIMITS_ENABLED = os.environ.get("RATE_LIMITS_ENABLED", "1") == "1"
 
 REST_FRAMEWORK = {
@@ -123,6 +126,7 @@ REST_FRAMEWORK = {
         "login": os.environ.get("RATE_LOGIN", "10/min"),
         "signup": os.environ.get("RATE_SIGNUP", "5/min"),
         "refresh": os.environ.get("RATE_REFRESH", "30/min"),
+        "search": os.environ.get("RATE_SEARCH", "30/min"),
     },
     # How many proxies sit in front. Wrong values let callers forge their address.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
@@ -177,6 +181,8 @@ CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 # Console emails are printed through this; they aren't warnings.
 CELERY_WORKER_REDIRECT_STDOUTS_LEVEL = "INFO"
 CELERY_BEAT_SCHEDULE = {
+    # Catches events whose embedding was never queued or failed.
+    "embed-events": {"task": "search.tasks.embed_events", "schedule": 60.0},
     "send-pending-emails": {
         "task": "notifications.tasks.send_pending_emails",
         "schedule": 30.0,
