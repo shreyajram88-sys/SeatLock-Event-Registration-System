@@ -12,9 +12,9 @@ In [local load tests](docs/performance.md), 1,000 people registering at once for
 
 **Try it: https://seatlock-cdgz.onrender.com/api/docs** (free hosting: the first visit after 15 idle minutes takes about a minute, and search there matches words only).
 
-[![Watch the 54-second demo video](docs/demo/video-cover.png)](docs/demo/seatlock-demo.mp4)
+https://github.com/user-attachments/assets/09887459-17f6-4adf-ad82-c6de01a0b96e
 
-[Watch the demo video](docs/demo/seatlock-demo.mp4) (54 seconds, captioned). The narration is an AI voice: [Piper](https://github.com/OHF-Voice/piper1-gpl) with the `en_US-libritts_r-medium` voice (CC BY 4.0). Except for the live documentation page, it shows a local copy with demo data.
+The [demo video](docs/demo/seatlock-demo.mp4) is 54 seconds long and captioned. The narration is an AI voice: [Piper](https://github.com/OHF-Voice/piper1-gpl) with the `en_US-libritts_r-medium` voice (CC BY 4.0). Except for the live documentation page, it shows a local copy with demo data.
 
 | Live API documentation | Search by meaning (local) | A full event (local) |
 |---|---|---|
