@@ -1,6 +1,6 @@
 # Deploying for free: Render and Neon
 
-**Status:** these files have been checked in a local container limited to 512 MB. They have not yet been deployed to Render.
+**Status:** deployed on 25 December 2026 at https://seatlock-cdgz.onrender.com.
 
 One free Render web service runs both the API and the email worker. Render's free Key Value store is Redis. Neon holds the database.
 
@@ -23,6 +23,8 @@ Free plan terms change; check [Render](https://render.com/docs/free) and [Neon](
 3. When asked, enter `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` from Neon. Never commit these.
 4. Wait for the deploy. Migrations run on every start.
 
+If you give Render the repository's public address instead of connecting your GitHub account, pushes don't deploy by themselves. Use **Manual Deploy** on the service.
+
 ## Check it
 
 Replace the address with yours.
@@ -34,15 +36,15 @@ curl.exe -i https://seatlock.onrender.com/readyz
 
 Then open `/api/docs`, sign up, log in and register for an event.
 
-### Set the proxy count (required before sharing the address)
+### Check the proxy count (required before sharing the address)
 
-Rate limits identify callers by address, and `NUM_PROXIES` says how many proxies add to `X-Forwarded-For` on the way in. It starts at 1, **which is probably too low on Render**. Too low, and many users share one limit. Too high, and callers can forge their address.
+Rate limits identify callers by address, and `NUM_PROXIES` says how many proxies add to `X-Forwarded-For` on the way in. On Render it was measured as 3 (on 25 December 2026). Too low, and many users share one limit. Too high, and callers can forge their address. Check it again if Render's network changes.
 
 1. Open `/api/events` in your browser, then find that request's line in Render's **Logs**. Note `forwarded_hops`.
 2. Set `NUM_PROXIES` to that number in the service's **Environment** tab, and in `render.yaml` so a later sync doesn't undo it.
 3. Check the limit: send 11 wrong logins within a minute. The 11th must return 429.
 4. Check it can't be forged: repeat with a made-up `X-Forwarded-For` header that changes each time. The 11th must still return 429.
-5. Check it isn't shared: straight away, try once from another network, such as a phone on mobile data. It should return 401, not 429.
+5. Check it isn't shared (not yet done for this deployment): straight away, try once from another network, such as a phone on mobile data. It should return 401, not 429.
 
 ## Make yourself an organizer
 
