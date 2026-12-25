@@ -8,6 +8,18 @@ In a [search test](docs/search-evaluation.md) on 100 made-up events and 50 queri
 
 In [local load tests](docs/performance.md), 1,000 people registering at once for 100 seats got exactly 100 confirmed, 900 waitlisted and no errors.
 
+## Live demo
+
+**Try it: https://seatlock-cdgz.onrender.com/api/docs** (free hosting: the first visit after 15 idle minutes takes about a minute, and search there matches words only).
+
+[![Watch the 54-second demo video](docs/demo/video-cover.png)](docs/demo/seatlock-demo.mp4)
+
+[Watch the demo video](docs/demo/seatlock-demo.mp4) (54 seconds, captioned). The narration is an AI voice: [Piper](https://github.com/OHF-Voice/piper1-gpl) with the `en_US-libritts_r-medium` voice (CC BY 4.0). Except for the live documentation page, it shows a local copy with demo data.
+
+| Live API documentation | Search by meaning (local) | A full event (local) |
+|---|---|---|
+| ![API documentation](docs/demo/01-live-api-docs.png) | ![Searching "learn to code" finds a Python bootcamp](docs/demo/02-search-by-meaning.png) | ![An event with no seats left](docs/demo/03-full-event.png) |
+
 ## Setup (Windows PowerShell)
 
 You need Python 3.13 and Docker Desktop.
